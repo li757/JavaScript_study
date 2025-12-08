@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Pixi.js 液态Gooey效果演示（含详细注释）</title>
+    <style>
+        html, body { height: 100%; margin: 0; padding: 0; background: #232332; }
+        body { display: flex; align-items: center; justify-content: center; height: 100vh;}
+        #container { width: 700px; height: 500px;}
+        canvas { border-radius: 20px; }
+    </style>
+
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@7.2.4/dist/pixi.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pixi-filters@4.2.2/dist/pixi-filters.min.js"></script>
+</head>
+<body>
+    <div id="container"></div>
+
+    <script>
+        const app = new PIXI.Application({
+            width: 700,
+            height: 500,
+            backgroundColor: 0x232332,
+            antialias: true
+        });
+        document.getElementById('container').appendChild(app.view);
+
+        // 调整这些参数以让圆更紧密地粘在一起
+        const RADIUS = 64;           // 圆半径调大，便于相互覆盖
+        const DROPLET_COUNT = 7;
+        const droplets = [];
+        const gooeyContainer = new PIXI.Container();
+
+        // 初始环半径缩小（从 120 -> 90），使圆之间更靠近
+        const INITIAL_RING_RADIUS = 90;
+
+        for (let i = 0; i < DROPLET_COUNT; i++) {
+            const g = new PIXI.Graphics();
+            g.beginFill(0x00ccff, 1);
+            g.drawCircle(0, 0, RADIUS);
+            g.endFill();
+
+            const tex = app.renderer.generateTexture(g);
+            const sprite = new PIXI.Sprite(tex);
+            // 与动画中心对齐，使用更小的环半径
+            sprite.x = 350 + Math.cos((i / DROPLET_COUNT) * Math.PI * 2) * INITIAL_RING_RADIUS;
+            sprite.y = 250 + Math.sin((i / DROPLET_COUNT) * Math.PI * 2) * INITIAL_RING_RADIUS;
+            sprite.anchor.set(0.5);
+
+            droplets.push({ sprite, angle: (i / DROPLET_COUNT) * Math.PI * 2, speed: Math.random() * 1.5 + 0.5 });
+            gooeyContainer.addChild(sprite);
+        }
+
+        // 关键：增大模糊强度并提高 quality，让邻近圆的边缘更充足地混合
+        // 同时把阈值调低一点，确保模糊后的 alpha 更容易合并为连续的区域
+        const blurFilter = new PIXI.filters.BlurFilter(36, 8); // strength = 36, quality = 8
+        const gooeyFrag = `
+            precision mediump float;
+            varying vec2 vTextureCoord;
+            uniform sampler2D uSampler;
+            uniform float threshold;
+            void main(void) {
+                vec4 color = texture2D(uSampler, vTextureCoord);
+                float a = smoothstep(threshold - 0.04, threshold + 0.04, color.a);
+                gl_FragColor = vec4(color.rgb * a, a);
+            }
+        `;
+        // 把阈值调低（如 0.28），让模糊区域更容易被认为是连在一起的
+        const gooeyFilter = new PIXI.Filter(undefined, gooeyFrag, { threshold: 0.28 });
+
+        gooeyContainer.filters = [blurFilter, gooeyFilter];
+        app.stage.addChild(gooeyContainer);
+
+        app.ticker.add((delta) => {
+            droplets.forEach((item, i) => {
+                item.angle += 0.01 * item.speed * delta;
+
+                // 缩小轨道振幅（从 130/110 -> 95/85），减少圆心之间的瞬时距离波动
+                item.sprite.x = 350 + Math.cos(item.angle + Math.sin(app.ticker.lastTime/350 + i)) * (95 + Math.sin(app.ticker.lastTime/250 + i)*8);
+                item.sprite.y = 250 + Math.sin(item.angle + Math.cos(app.ticker.lastTime/250 + i)) * (85 + Math.cos(app.ticker.lastTime/200 + i)*8);
+            });
+        });
+
+        let dragging = null;
+        let offset = {x: 0, y: 0};
+        gooeyContainer.interactive = true;
+
+        droplets.forEach((item) => {
+            item.sprite.interactive = true;
+            item.sprite.buttonMode = true;
+            item.sprite
+                .on('pointerdown', (e) => {
+                    dragging = item;
+                    offset.x = e.data.global.x - item.sprite.x;
+                    offset.y = e.data.global.y - item.sprite.y;
+                });
+        });
+
+        app.stage.on('pointermove', (e) => {
+            if (dragging) {
+                dragging.sprite.x = e.data.global.x - offset.x;
+                dragging.sprite.y = e.data.global.y - offset.y;
+            }
+        });
+
+        app.stage.on('pointerup', (e) => { dragging = null; });
+        app.stage.on('pointerupoutside', (e) => { dragging = null; });
+
+        // 运行时可进一步调节：gooeyFilter.uniforms.threshold 和 blurFilter.blur
+    </script>
+</body>
+</html>

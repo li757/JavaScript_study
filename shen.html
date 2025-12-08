@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>动态流体心情动画</title>
+    <style>
+        :root{
+            --teal-1:#A6FFF0;
+            --teal-2:#3DE8D6;
+            --teal-3:#08A69A;
+            --accent:#0FA08F;
+        }
+        html,body{
+            height:100%;
+            margin:0;
+            font-family: "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+            -webkit-font-smoothing:antialiased;
+            -moz-osx-font-smoothing:grayscale;
+            background: radial-gradient(1200px 600px at 10% 15%, rgba(64,230,200,0.18), transparent),
+                                    radial-gradient(800px 400px at 90% 85%, rgba(10,190,180,0.12), transparent),
+                                    linear-gradient(180deg, #BDF4E9 0%, #CFF6F2 30%, #B7F0EA 60%, #E6FBF9 100%);
+            display:flex;
+            align-items:center;
+            justify-content:center;
+        }
+
+        .wrap{
+            width:440px;
+            max-width:92vw;
+            display:flex;
+            flex-direction:column;
+            align-items:center;
+            gap:36px;
+            padding:36px 18px;
+            box-sizing:border-box;
+        }
+
+        .title{
+            color: #2a9a8f;
+            font-weight:600;
+            letter-spacing:4px;
+            margin:0;
+            font-size:22px;
+            text-align:center;
+        }
+
+        /* 流体图形 (blob) */
+        .blob{
+            width:230px;
+            height:200px;
+            position:relative;
+            border-radius:44% 56% 50% 50%/48% 48% 52% 52%;
+            background: radial-gradient(closest-side at 30% 25%, rgba(255,255,255,0.08), transparent 25%),
+                                    linear-gradient(135deg, #2ad9c0 0%, #07b7c0 45%, #07a1be 70%, #0d8fa5 100%);
+            box-shadow: 0 30px 60px rgba(6,77,70,0.12), inset 0 -10px 30px rgba(0,0,0,0.06);
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            animation: float 4s ease-in-out infinite;
+            filter: drop-shadow(0 8px 24px rgba(5,90,85,0.16));
+        }
+
+        /* 额外的小膨胀层，让 blob 看起来更流体 */
+        .blob::before{
+            content:"";
+            position:absolute;
+            width:70%;
+            height:70%;
+            border-radius:50%;
+            top:8%;
+            left:15%;
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.14), transparent 20%),
+                                    linear-gradient(90deg, rgba(255,255,255,0.02), transparent);
+            mix-blend-mode: screen;
+            transform: rotate(-8deg);
+            pointer-events:none;
+        }
+
+        /* 眼睛 */
+        .eyes{
+            display:flex;
+            gap:24px;
+            transform: translateY(6px);
+        }
+        .eye{
+            width:22px;
+            height:14px;
+            background:#fff;
+            border-radius:10px 10px 8px 8px;
+            transform: rotate(180deg) scaleX(1.1);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.05) inset;
+            position:relative;
+        }
+        .eye::after{
+            content:"";
+            position:absolute;
+            left:50%;
+            top:50%;
+            transform:translate(-50%,-60%) rotate(-18deg);
+            width:8px;
+            height:8px;
+            background: rgba(7,120,110,0.06);
+            border-radius:50%;
+        }
+
+        /* 搜索框 */
+        .search{
+            width:360px;
+            max-width:88vw;
+            height:48px;
+            border-radius:30px;
+            display:flex;
+            align-items:center;
+            gap:12px;
+            padding:8px 18px;
+            box-sizing:border-box;
+            border: 3px solid rgba(11,150,138,0.6);
+            background: rgba(255,255,255,0.02);
+            backdrop-filter: blur(6px);
+            box-shadow: 0 10px 30px rgba(8,130,120,0.06);
+        }
+
+        .search svg{ width:22px; height:22px; flex:0 0 22px; }
+        .search input{
+            border:0;
+            outline:0;
+            background:transparent;
+            color: #0b6d66;
+            font-size:16px;
+            width:100%;
+        }
+        .search input::placeholder{
+            color: rgba(11,110,100,0.6);
+        }
+
+        .footer{
+            color: #2c8f85;
+            font-size:16px;
+            margin-top:4px;
+            opacity:0.9;
+        }
+
+        @keyframes float{
+            0%{ transform: translateY(0) rotate(-1deg); }
+            50%{ transform: translateY(-10px) rotate(1.5deg); }
+            100%{ transform: translateY(0) rotate(-1deg); }
+        }
+
+        /* 响应式缩放 */
+        @media (max-width:420px){
+            .blob{ width:180px; height:150px; }
+            .search{ width:300px; height:44px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap" role="main">
+        <h1 class="title">「失落」</h1>
+
+        <div class="blob" aria-hidden="true">
+            <div class="eyes">
+                <span class="eye" aria-hidden="true"></span>
+                <span class="eye" aria-hidden="true"></span>
+            </div>
+        </div>
+
+        <div class="search" role="search" aria-label="情绪搜索">
+            <!-- 简单放大镜 SVG -->
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <input type="text" placeholder="明天你能回来吗?" />
+        </div>
+
+        <div class="footer">——不一定。</div>
+    </div>
+
+    <script>
+        // 让 blob 在点击时改变轻微形状与颜色（示意）
+        (function(){
+            const blob = document.querySelector('.blob');
+            const palettes = [
+                ['#2ad9c0','#07b7c0','#07a1be'],
+                ['#8fd3ff','#68c7e8','#3ab1e2'],
+                ['#ffd6a5','#ffb07b','#ff8a5c'],
+                ['#d7a6ff','#b884f0','#8e5df0']
+            ];
+            let i = 0;
+            blob.addEventListener('click', ()=>{
+                i = (i+1) % palettes.length;
+                const p = palettes[i];
+                blob.style.background = `radial-gradient(closest-side at 30% 25%, rgba(255,255,255,0.08), transparent 25%), linear-gradient(135deg, ${p[0]} 0%, ${p[1]} 45%, ${p[2]} 100%)`;
+                // 轻微改变形状
+                blob.style.borderRadius = `${42 + (i*3)}% ${58 - (i*3)}% ${50 + (i*2)}% ${50 - (i*2)}% / ${46 - (i*2)}% ${48 + (i*2)}% ${54 - (i*2)}% ${52 + (i*2)}%`;
+            });
+        })();
+    </script>
+</body>
+</html>

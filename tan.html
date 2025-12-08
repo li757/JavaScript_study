@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>动态流体心情动画</title>
+    <style>
+        :root {
+            --teal-1: #A6FFF0;
+            --teal-2: #3DE8D6;
+            --teal-3: #08A69A;
+            --accent: #0FA08F;
+            --search-border: rgba(11,150,138,0.6);
+            --text-color: #0b6d66;
+            --placeholder-color: rgba(11,110,100,0.6);
+        }
+        html, body {
+            height: 100%;
+            margin: 0;
+            font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            background: radial-gradient(1200px 600px at 10% 15%, rgba(64,230,200,0.18), transparent),
+                        radial-gradient(800px 400px at 90% 85%, rgba(10,190,180,0.12), transparent),
+                        linear-gradient(180deg, #BDF4E9 0%, #CFF6F2 30%, #B7F0EA 60%, #E6FBF9 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.6s ease;
+        }
+
+        .wrap {
+            width: 440px;
+            max-width: 92vw;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 36px;
+            padding: 36px 18px;
+            box-sizing: border-box;
+        }
+
+        .title {
+            color: var(--text-color);
+            font-weight: 600;
+            letter-spacing: 4px;
+            margin: 0;
+            font-size: 22px;
+            text-align: center;
+            transition: color 0.6s ease;
+        }
+
+        /* 流体图形 (blob) */
+        .blob {
+            width: 230px;
+            height: 200px;
+            position: relative;
+            border-radius: 44% 56% 50% 50%/48% 48% 52% 52%;
+            background: radial-gradient(closest-side at 30% 25%, rgba(255,255,255,0.08), transparent 25%),
+                        linear-gradient(135deg, #2ad9c0 0%, #07b7c0 45%, #07a1be 100%);
+            box-shadow: 0 30px 60px rgba(6,77,70,0.12), inset 0 -10px 30px rgba(0,0,0,0.06);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: float 4s ease-in-out infinite;
+            filter: drop-shadow(0 8px 24px rgba(5,90,85,0.16));
+            transition: background 0.6s ease, border-radius 0.6s ease;
+            cursor: pointer;
+        }
+
+        /* 额外的小膨胀层，让 blob 看起来更流体 */
+        .blob::before {
+            content: "";
+            position: absolute;
+            width: 70%;
+            height: 70%;
+            border-radius: 50%;
+            top: 8%;
+            left: 15%;
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.14), transparent 20%),
+                        linear-gradient(90deg, rgba(255,255,255,0.02), transparent);
+            mix-blend-mode: screen;
+            transform: rotate(-8deg);
+            pointer-events: none;
+        }
+
+        /* 眼睛 */
+        .eyes {
+            display: flex;
+            gap: 24px;
+            transform: translateY(6px);
+            transition: all 0.3s ease;
+        }
+        .eye {
+            width: 22px;
+            height: 14px;
+            background: #fff;
+            border-radius: 10px 10px 8px 8px;
+            transform: rotate(180deg) scaleX(1.1);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.05) inset;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        .eye::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -60%) rotate(-18deg);
+            width: 8px;
+            height: 8px;
+            background: rgba(7,120,110,0.06);
+            border-radius: 50%;
+        }
+
+        /* 开心表情的眼睛 */
+        .eyes.happy .eye {
+            transform: rotate(0deg) scaleX(1.1);
+        }
+
+        /* 愤怒表情的眼睛 */
+        .eyes.angry .eye {
+            height: 8px;
+            border-radius: 4px;
+            transform: rotate(45deg) scaleX(1.2);
+        }
+        .eyes.angry .eye:nth-child(2) {
+            transform: rotate(-45deg) scaleX(1.2);
+        }
+
+        /* 搜索框 */
+        .search {
+            width: 360px;
+            max-width: 88vw;
+            height: 48px;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 18px;
+            box-sizing: border-box;
+            border: 3px solid var(--search-border);
+            background: rgba(255,255,255,0.02);
+            backdrop-filter: blur(6px);
+            box-shadow: 0 10px 30px rgba(8,130,120,0.06);
+            transition: border-color 0.6s ease;
+        }
+
+        .search svg {
+            width: 22px;
+            height: 22px;
+            flex: 0 0 22px;
+        }
+        .search input {
+            border: 0;
+            outline: 0;
+            background: transparent;
+            color: var(--text-color);
+            font-size: 16px;
+            width: 100%;
+            transition: color 0.6s ease;
+        }
+        .search input::placeholder {
+            color: var(--placeholder-color);
+        }
+
+        .footer {
+            color: var(--text-color);
+            font-size: 16px;
+            margin-top: 4px;
+            opacity: 0.9;
+            transition: color 0.6s ease;
+        }
+
+        @keyframes float {
+            0% {
+                transform: translateY(0) rotate(-1deg);
+            }
+            50% {
+                transform: translateY(-10px) rotate(1.5deg);
+            }
+            100% {
+                transform: translateY(0) rotate(-1deg);
+            }
+        }
+
+        /* 响应式缩放 */
+        @media (max-width: 420px) {
+            .blob {
+                width: 180px;
+                height: 150px;
+            }
+            .search {
+                width: 300px;
+                height: 44px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap" role="main">
+        <h1 class="title" id="emotionTitle">「失落」</h1>
+
+        <div class="blob" aria-hidden="true">
+            <div class="eyes" id="eyes">
+                <span class="eye" aria-hidden="true"></span>
+                <span class="eye" aria-hidden="true"></span>
+            </div>
+        </div>
+
+        <div class="search" role="search" aria-label="情绪搜索">
+            <!-- 简单放大镜 SVG -->
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <input type="text" id="searchInput" placeholder="明天你能回来吗?" />
+        </div>
+
+        <div class="footer" id="responseFooter">——不一定。</div>
+    </div>
+
+    <script>
+        // 让 blob 在点击时改变形状、颜色、表情和文字
+        (function () {
+            const blob = document.querySelector('.blob');
+            const eyes = document.getElementById('eyes');
+            const emotionTitle = document.getElementById('emotionTitle');
+            const searchInput = document.getElementById('searchInput');
+            const responseFooter = document.getElementById('responseFooter');
+
+            // 定义不同情绪的配置
+            const emotions = [
+                {
+                    name: 'sad',
+                    title: '「失落」',
+                    text: '明天你能回来吗?',
+                    response: '——不一定。',
+                    colors: ['#2ad9c0', '#07b7c0', '#07a1be'],
+                    borderRadius: '44% 56% 50% 50%/48% 48% 52% 52%',
+                    eyeClass: 'sad',
+                    bodyBackground: 'radial-gradient(1200px 600px at 10% 15%, rgba(64,230,200,0.18), transparent), radial-gradient(800px 400px at 90% 85%, rgba(10,190,180,0.12), transparent), linear-gradient(180deg, #BDF4E9 0%, #CFF6F2 30%, #B7F0EA 60%, #E6FBF9 100%)',
+                    searchBorder: 'rgba(11,150,138,0.6)',
+                    textColor: '#0b6d66',
+                    placeholderColor: 'rgba(11,110,100,0.6)',
+                    speech: '明天你能回来吗?'
+                },
+                {
+                    name: 'happy',
+                    title: '「开心」',
+                    text: '沈宗年，新年快乐!',
+                    response: '——嗯，新年快乐。',
+                    colors: ['#8fd3ff', '#68c7e8', '#3ab1e2'],
+                    borderRadius: '48% 52% 55% 45%/50% 50% 50% 50%',
+                    eyeClass: 'happy',
+                    bodyBackground: 'radial-gradient(1200px 600px at 10% 15%, rgba(64,230,200,0.18), transparent), radial-gradient(800px 400px at 90% 85%, rgba(10,190,180,0.12), transparent), linear-gradient(180deg, #BDF4E9 0%, #CFF6F2 30%, #B7F0EA 60%, #E6FBF9 100%)',
+                    searchBorder: 'rgba(11,130,150,0.6)',
+                    textColor: '#0b536d',
+                    placeholderColor: 'rgba(11,90,110,0.6)',
+                    speech: '沈宗年，新年快乐!'
+                },
+                {
+                    name: 'angry',
+                    title: '「愤怒」',
+                    text: '沈宗年 王八蛋!',
+                    response: '——谭又明 大笨蛋。',
+                    colors: ['#ff6b6b', '#ff5252', '#ff3d3d'],
+                    borderRadius: '40% 60% 45% 55%/55% 40% 60% 45%',
+                    eyeClass: 'angry',
+                    bodyBackground: 'radial-gradient(1200px 600px at 10% 15%, rgba(230,64,64,0.18), transparent), radial-gradient(800px 400px at 90% 85%, rgba(190,10,10,0.12), transparent), linear-gradient(180deg, #F9BDBD 0%, #F2CFCF 30%, #F0B7B7 60%, #F9E6E6 100%)',
+                    searchBorder: 'rgba(150,11,11,0.6)',
+                    textColor: '#6d0b0b',
+                    placeholderColor: 'rgba(110,11,11,0.6)',
+                    speech: '沈宗年 王八蛋!'
+                }
+            ];
+
+            let currentIndex = 0;
+
+            blob.addEventListener('click', () => {
+                currentIndex = (currentIndex + 1) % emotions.length;
+                const emotion = emotions[currentIndex];
+
+                // 更新 blob 背景和形状
+                blob.style.background = `radial-gradient(closest-side at 30% 25%, rgba(255,255,255,0.08), transparent 25%), linear-gradient(135deg, ${emotion.colors[0]} 0%, ${emotion.colors[1]} 45%, ${emotion.colors[2]} 100%)`;
+                blob.style.borderRadius = emotion.borderRadius;
+
+                // 更新标题
+                emotionTitle.textContent = emotion.title;
+
+                // 更新眼睛表情
+                eyes.className = `eyes ${emotion.eyeClass}`;
+
+                // 更新搜索框占位符
+                searchInput.placeholder = emotion.text;
+
+                // 更新页脚文本
+                responseFooter.textContent = emotion.response;
+
+                // 更新页面背景（同时修改html和body确保两侧颜色一致）
+                document.body.style.background = emotion.bodyBackground;
+                document.documentElement.style.background = emotion.bodyBackground;
+
+                // 更新 CSS 变量
+                document.documentElement.style.setProperty('--search-border', emotion.searchBorder);
+                document.documentElement.style.setProperty('--text-color', emotion.textColor);
+                document.documentElement.style.setProperty('--placeholder-color', emotion.placeholderColor);
+
+                // 播放语音
+                speak(emotion.speech);
+            });
+
+            // 语音合成函数
+            function speak(text) {
+                // 检查浏览器是否支持语音合成
+                if ('speechSynthesis' in window) {
+                    // 创建语音合成对象
+                    const speech = new SpeechSynthesisUtterance(text);
+                    // 设置语音合成语言
+                    speech.lang = 'zh-CN';
+                    // 设置音量
+                    speech.volume = 0.8;
+                    // 设置语速
+                    speech.rate = 1.0;
+                    // 设置音调
+                    speech.pitch = 1.0;
+                    // 播放语音
+                    window.speechSynthesis.speak(speech);
+                } else {
+                    console.log('浏览器不支持语音合成功能');
+                }
+            }
+        })();
+    </script>
+</body>
+</html>
